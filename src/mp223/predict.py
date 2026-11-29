@@ -7,7 +7,7 @@ def main():
     mlflow.set_tracking_uri(URI)
     model = mlflow.sklearn.load_model(f'models:/{MODEL}@champion')
     holdout = pd.read_csv(ROOT / 'data/raw/holdout_features.csv')
-    result = pd.DataFrame({'record_id': holdout['record_id'], TARGET: model.predict(holdout[FEATURES])})
+    result = pd.DataFrame({'record_id': holdout['record_id'], 'prediction': model.predict(holdout[FEATURES])})
     output = ROOT / 'predictions/holdout_predictions.csv'
     output.parent.mkdir(exist_ok=True)
     result.to_csv(output, index=False)
