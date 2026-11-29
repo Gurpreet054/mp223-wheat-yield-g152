@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: mp223-svc
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: mp223-api
+
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
