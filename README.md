@@ -6,7 +6,7 @@
 [![DVC](https://img.shields.io/badge/DVC-3.58.0-945DD6.svg?style=flat&logo=dvc)](https://dvc.org/)
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB.svg?style=flat&logo=python)](https://www.python.org/)
 
-An end-to-end production-grade Machine Learning Operations (MLOps) pipeline for predicting wheat yield per acre (`yield_qtl_per_acre`) for the **Guwahati Kisan Producer Company**. The system encompasses automated data quality remediation, reproducible DVC tracking, MLflow experiment tracking & model registry, automated champion-challenger retraining, drift monitoring via Population Stability Index (PSI), and a containerized FastAPI microservice with Kubernetes deployment manifests.
+An end-to-end Machine Learning Operations (MLOps) pipeline for predicting wheat yield per acre (`yield_qtl_per_acre`) for the **Guwahati Kisan Producer Company**. The system encompasses automated data quality remediation, reproducible DVC tracking, MLflow experiment tracking & model registry, automated champion-challenger retraining, drift monitoring via Population Stability Index (PSI), and a containerized FastAPI microservice with Kubernetes deployment manifests.
 
 ---
 
@@ -75,8 +75,8 @@ flowchart TD
 * **Programming Language:** Python `3.12` (Container / CI standard) / Python `3.13` (Local verified)
 * **API Framework:** FastAPI `0.115.6`, Uvicorn `0.34.0`, Pydantic `2.10.4`
 * **Machine Learning:** Scikit-Learn `1.5.2`, NumPy `2.1.3`, Pandas `2.2.3`, Joblib `1.4.2`
-* **Experiment Tracking & Registry:** MLflow `3.1.1` (SQLite store `sqlite:///mlflow.db`)
-* **Data Versioning:** DVC `3.58.0`
+* **Experiment Tracking & Registry:** MLflow `3.1.1` (SQLite store `sqlite:///mlflow.db`), SQLAlchemy `2.0.36`
+* **Data Versioning & Config:** DVC `3.58.0`, PyYAML `6.0.2`, Pathspec `0.12.1`
 * **Automated Testing:** Pytest `8.3.4`, HTTPX `0.28.1`
 * **DevOps & Containers:** Docker, Kubernetes (apps/v1 Deployment, v1 ClusterIP Service)
 * **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`)
@@ -128,7 +128,7 @@ mp223-wheat-yield-g152/
 ├── .dvcignore                      # DVC tracking exclusions
 ├── .gitattributes                  # LF/CRLF normalization
 ├── .gitignore                      # Git ignored files & models/data rules
-├── Dockerfile                      # Production container image definition
+├── Dockerfile                      # Container image definition
 ├── mlflow.db                       # SQLite database for MLflow experiments (Present)
 ├── params.yaml                     # Pipeline parameters & paths
 ├── README.md                       # Comprehensive project documentation
@@ -189,9 +189,9 @@ pip check
 | **Batch Scoring (`src/mp223/predict.py`)** | **VERIFIED** | Successfully generates 250 predictions from `data/raw/holdout_features.csv`. |
 | **MLflow Local Registry (`mlflow.db`)** | **VERIFIED** | SQLite backend has 3 active experiments, 7 runs, and registered model champion v3. |
 | **DVC Remote Cloud Retrieval** | **VERIFIED** | DagsHub remote configured (`origin`). `dvc pull` verified on fresh clone fetching both datasets (`train.csv` and `later.csv`). |
-| **Model Training (`src/mp223/train.py`)** | **BLOCKED** | Code complete and verified; blocked by missing `data/raw/train.csv`. |
-| **Drift Monitoring (`src/mp223/monitor.py`)** | **BLOCKED** | Code complete and verified; blocked by missing `train.csv` and `later.csv`. |
-| **Retraining Pipeline (`src/mp223/retrain.py`)**| **BLOCKED** | Code complete and verified; blocked by missing `train.csv` and `later.csv`. |
+| **Model Training (`src/mp223/train.py`)** | **PARTIALLY VERIFIED** | Data preprocessing and pipeline code reviewed; separate in-memory model evaluation achieved R² = 0.9528. Full end-to-end execution of `train.py` has not been confirmed. |
+| **Drift Monitoring (`src/mp223/monitor.py`)** | **PARTIALLY VERIFIED** | 10-bin PSI calculations verified against `findings.yaml`. Dynamic tehsil-wise MAE calculation and worst-group identification are currently omitted from the script. |
+| **Retraining Pipeline (`src/mp223/retrain.py`)**| **PARTIALLY VERIFIED** | 70/30 split and 5% MAE champion promotion logic verified in-memory. Retraining MLflow run currently omits logging original `train.csv` `data_sha256`. |
 | **Docker Containerization** | **CONFIGURED** | Dockerfile valid; not run locally as Docker Desktop daemon was stopped. |
 | **Kubernetes Manifests** | **CONFIGURED** | `deployment.yaml` and `service.yaml` valid; no active local cluster. |
 
@@ -357,6 +357,7 @@ python src/mp223/monitor.py
 
 * **Outputs:** Displays drift per feature to stdout and writes results directly to `reports/findings.yaml`.
 * **Findings Summary:** `rainfall_mm` exhibited significant drift ($\text{PSI} \approx 5.39$).
+* **Implementation Note:** PSI drift calculation across numerical features is fully implemented. However, dynamic group-wise MAE calculation by tehsil and identification of the worst-served group are not yet implemented in `src/mp223/monitor.py` (reference metrics in `reports/findings.yaml` were pre-computed).
 
 ---
 
@@ -370,6 +371,7 @@ Implements an automated champion-challenger gate:
 3. Fits challenger model (v2) on combined data.
 4. **Promotion Gate:** Promotes v2 to champion and updates `models/model.joblib` only if Mean Absolute Error (MAE) improves by at least **5.0%**.
 5. Logs experiment to MLflow under `mp223-wheat-yield-retraining`.
+* **MLflow Tracking Note:** The retraining script logs training strategy, row counts, and evaluation metrics. However, the current retraining MLflow run does not log the original `train.csv` `data_sha256` parameter (which is logged in `train.py`).
 
 **Execution Command:**
 ```powershell
@@ -387,7 +389,7 @@ python src/mp223/retrain.py
 
 ## 14. MLflow Experiment Tracking & Registry
 
-The project uses a portable, local SQLite database backend.
+The project uses a local SQLite database backend (`mlflow.db`) for tracking runs and model registry entries.
 
 ### Launch MLflow UI
 ```powershell
@@ -396,12 +398,13 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 ```
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 
-* **Tracking Database:** `mlflow.db`
+* **Tracking Database:** `mlflow.db` (Local SQLite store)
 * **Artifact Directory:** `mlruns/`
 * **Tracked Experiments:**
   * `mp223-wheat-yield` (Initial training runs)
   * `mp223-wheat-yield-retraining` (Retraining candidate evaluations)
 * **Registered Model:** `mp223-wheat-yield-model` (Alias `@champion` points to Version 3)
+* **Artifact Portability Note:** The serialized champion pipeline is committed directly at `models/model.joblib`. However, inside `mlflow.db`, the raw artifact URI for champion Version 3 points to a machine-specific local path (`file:///Users/rheamathur/.../mlruns-local`). While the SQLite database metadata and the standalone `model.joblib` artifact are present in the repository, the raw MLflow candidate artifact directory for Version 3 is machine-specific rather than universally portable across clones.
 
 ---
 
@@ -454,7 +457,7 @@ curl http://127.0.0.1:8000/health
 
 ## 17. Kubernetes Orchestration
 
-Production deployment manifests are provided in `k8s/`:
+Deployment manifests are provided in `k8s/`:
 
 ### Manifest Details:
 * **`k8s/deployment.yaml`**: 3 replicas of `mp223-api:1.0`, configured with HTTP `/health` liveness (15s delay) and readiness (5s delay) probes.
@@ -493,16 +496,18 @@ The GitHub Actions CI pipeline is configured in `.github/workflows/ci.yml`. On e
 * **Fix (Git Bash / Linux):** `export PYTHONPATH="src:."`
 
 ### Issue: `FileNotFoundError: data/raw/train.csv` when running training or monitoring
-* **Cause:** Raw datasets are tracked via DVC and are not committed to Git.
-* **Fix:** Obtain `train.csv` and `later.csv` from team storage and place them directly into `data/raw/`.
+* **Cause:** Raw datasets are managed via DVC and excluded from Git tracking.
+* **Fix:** Retrieve the datasets directly from the configured DagsHub DVC remote using `dvc pull` (ensure local credentials are set in `.dvc/config.local`). Alternatively, copy original dataset files directly into `data/raw/`.
 
-### Issue: `dvc pull` fails with `No remote provided and no default remote set`
-* **Cause:** `.dvc/config` does not contain a remote URL.
-* **Fix:** Configure a team storage remote:
+### Issue: `dvc pull` returns `401 Unauthorized` or missing cache files
+* **Cause:** DVC remote authentication is missing or expired in your local environment.
+* **Fix:** Configure your local DagsHub credentials (stored safely in `.dvc/config.local` and ignored by Git):
   ```bash
-  dvc remote add -d myremote <storage-url>
+  dvc remote modify --local origin auth basic
+  dvc remote modify --local origin user <dagshub-username>
+  dvc remote modify --local origin password <dagshub-token>
+  dvc pull
   ```
-  Or manually place the raw CSV files into `data/raw/`.
 
 ### Issue: `failed to connect to the docker API at npipe`
 * **Cause:** Docker Desktop is installed but the background engine is stopped.
@@ -516,3 +521,5 @@ The GitHub Actions CI pipeline is configured in `.github/workflows/ci.yml`. On e
 2. **Raw Training Data Git Exclusion:** Per MLOps best practices, raw datasets (`train.csv` and `later.csv`) are excluded from Git tracking and managed strictly via DVC pointers.
 3. **Local Docker / Kubernetes:** Docker and Kubernetes manifests are fully structured and verified syntactically, but execution requires starting Docker Desktop on the host machine.
 4. **Python Version Convergence:** Docker and GitHub Actions CI use Python `3.12`. Local development has been verified on Python `3.13` with binary wheels.
+5. **MLflow Candidate Artifact Portability:** The candidate model Version 3 raw artifact URI in `mlflow.db` points to a machine-specific local path (`file:///Users/rheamathur/...`). The standalone champion model artifact is committed at `models/model.joblib`.
+6. **Dynamic Group MAE in Monitoring:** `src/mp223/monitor.py` implements PSI drift calculation; dynamic tehsil-wise MAE calculation and worst-served group identification are not yet automated in the script.
