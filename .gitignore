@@ -4,3 +4,4 @@ __pycache__/
 mlruns/
 mlartifacts/
 .pytest_cache/
+.DS_Store

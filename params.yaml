@@ -1,0 +1,15 @@
+paths:
+  train_data: data/raw/train.csv
+  later_data: data/raw/later.csv
+  holdout_data: data/raw/holdout_features.csv
+  model_path: models/model.joblib
+
+model:
+  target: yield_qtl_per_acre
+  experiment_name: mp223-wheat-yield
+  registered_model_name: mp223-wheat-yield-model
+  cutoff_ratio: 0.8
+
+server:
+  host: 0.0.0.0
+  port: 8000
