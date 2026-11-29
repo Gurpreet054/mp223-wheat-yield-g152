@@ -30,24 +30,30 @@ data_issues:
     column: null
     true_levels: null
 tracking:
-  experiment_name: mp223-wheat-yield
-  best_run_id: cb8484187b974ded847cd1b999956336
+  experiment_name: mp223-wheat-yield-retraining
+  best_run_id: 9e607c9e894c42f2bc3c4cbc39ee36e8
   registered_model_name: mp223-wheat-yield-model
-  champion_version: 2
+  champion_version: 3
 monitoring:
   psi:
-    rainfall_mm: 5.422391
-    fertilizer_kg: 0.052
-    sowing_delay_days: 0.061097
-    irrigation_count: 0.122298
-    soil_ph: 0.065899
-    farm_acres: 0.029027
+    rainfall_mm: 5.391206
+    fertilizer_kg: 0.045259
+    sowing_delay_days: 0.052045
+    irrigation_count: 0.122678
+    soil_ph: 0.071706
+    farm_acres: 0.040706
   most_drifted_feature: rainfall_mm
   mae_by_group:
     Tehsil North: 7.2603
     Tehsil South: 1.1864
     Tehsil West: 1.299
   worst_served_group: Tehsil North
-  mae_v1_on_check: 3.2336
-  mae_v2_on_check: 1.4919
+  mae_v1_on_check: 3.24699
+  mae_v2_on_check: 2.184211
   decision: promote
+  retraining:
+    candidate_version: 3
+    candidate_run_id: 9e607c9e894c42f2bc3c4cbc39ee36e8
+    evaluation_rows: 90
+    improvement_percent: 32.7312
+    required_improvement_percent: 5.0

@@ -1,33 +1,15 @@
-import json
-import logging
-import sys
-from pathlib import Path
-from typing import Any, Dict, Optional
 
+from pathlib import Path
+from typing import Dict, Optional
 import joblib
 import pandas as pd
 import yaml
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
 
-# Setup JSON logging to stdout
-class JsonFormatter(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
-        log_data: Dict[str, Any] = {
-            "timestamp": self.formatTime(record, self.datefmt),
-            "level": record.levelname,
-            "message": record.getMessage(),
-        }
-        if hasattr(record, "props") and isinstance(record.props, dict):
-            log_data.update(record.props)
-        return json.dumps(log_data)
+from src.mp223.logging_config import configure_logging, log_prediction
 
-logger = logging.getLogger("mp223_prediction_service")
-logger.setLevel(logging.INFO)
-stream_handler = logging.StreamHandler(sys.stdout)
-stream_handler.setFormatter(JsonFormatter())
-logger.handlers = [stream_handler]
-logger.propagate = False
+logger = configure_logging()
 
 app = FastAPI(
     title="MP223 Wheat Yield Prediction Service",
@@ -112,16 +94,9 @@ def predict(payload: PredictionRequest) -> PredictionResponse:
     pred = float(model.predict(input_df)[0])
 
     # Structured JSON log line to stdout (no personal identifiable details)
-    logger.info(
-        "Prediction made successfully",
-        extra={
-            "props": {
-                "event": "predict",
-                "seed_variety": payload.seed_variety,
-                "tehsil": payload.tehsil,
-                "yield_qtl_per_acre": round(pred, 4),
-            }
-        },
+    log_prediction(
+        model_version="3",
+        status="success",
     )
 
     return PredictionResponse(
