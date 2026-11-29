@@ -13,8 +13,8 @@
 | :--- | :--- | :--- |
 | **S24CSEU2313** | Gurpreet Nagar | Data Lead |
 | **S24CSEU2594** | Rhea Mathur | Ops Lead |
-| **S24CSEU2241** | Ojas Vats | |
-| **S24CSEU2199** | Pratham Raj | |
+| **S24CSEU2241** | Ojas Vats | Model Lead |
+| **S24CSEU2199** | Pratham Raj | Service Lead |
 
 ---
 
